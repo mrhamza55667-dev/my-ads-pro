@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827"><title>My Ads Pro</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#25344d;--muted:#9aabc4;--text:#f4f7fb;--accent:#69a7ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1220,#111d32);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1080px;margin:auto;padding:28px 18px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+h1{font-size:27px;margin:0}h2{font-size:17px;margin:0 0 14px}.muted{color:var(--muted)}.pill{border:1px solid var(--line);border-radius:99px;padding:7px 12px;color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.card{background:rgba(18,29,48,.92);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}.metric{font-size:26px;font-weight:700;margin-top:6px;overflow-wrap:anywhere}
+.label{color:var(--muted);font-size:13px}.section{margin-top:18px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+button{background:var(--accent);color:#061326;border:0;border-radius:10px;padding:11px 15px;font-weight:700;cursor:pointer}button.secondary{background:#24344d;color:var(--text)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}.scroll{overflow:auto}.notice{padding:13px 15px;border-radius:12px;background:#17263d;border:1px solid var(--line);color:#c7d7ef}.good{color:#7ee0ae}.bad{color:#ffb0a8}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:20px 13px 40px}.metric{font-size:22px}}
+@media(max-width:380px){.grid{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<header class="top"><div><h1>My Ads Pro</h1><div class="muted">Meta Ads performance dashboard</div></div><div id="connection" class="pill">Checking connection…</div></header>
+<div id="notice" class="notice">Connect your Meta credentials through Vercel Environment Variables to load reports. Never put tokens in this page or GitHub.</div>
+<div class="actions"><button id="refresh">Refresh reports</button><button id="load" class="secondary">Load campaigns</button></div>
+<section class="grid">
+<div class="card"><div class="label">Spend · last 7 days</div><div id="spend" class="metric">—</div></div>
+<div class="card"><div class="label">Reach · last 7 days</div><div id="reach" class="metric">—</div></div>
+<div class="card"><div class="label">Impressions · last 7 days</div><div id="impressions" class="metric">—</div></div>
+<div class="card"><div class="label">Clicks · last 7 days</div><div id="clicks" class="metric">—</div></div>
+</section>
+<section class="grid section">
+<div class="card"><div class="label">CTR</div><div id="ctr" class="metric">—</div></div>
+<div class="card"><div class="label">CPC</div><div id="cpc" class="metric">—</div></div>
+<div class="card"><div class="label">CPM</div><div id="cpm" class="metric">—</div></div>
+<div class="card"><div class="label">Delivery check</div><div class="metric" style="font-size:17px">Read-only</div><div class="label">No campaigns are changed</div></div>
+</section>
+<section class="card section"><h2>Campaigns</h2><div class="scroll"><table><thead><tr><th>Campaign</th><th>Status</th><th>Objective</th><th>Daily budget</th></tr></thead><tbody id="campaignRows"><tr><td colspan="4" class="muted">Load campaigns to view results.</td></tr></tbody></table></div></section>
+<p class="muted">Reports are read-only. Reach depends on Meta delivery, budget, audience, creative, bidding, and account status; this dashboard diagnoses performance but does not guarantee more reach.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=(v)=>v==null?"—":Number(v).toLocaleString(undefined,{maximumFractionDigits:2});
+async function api(path){const r=await fetch(path);const j=await r.json();if(!r.ok)throw new Error(j.message||j.error||"Request failed");return j}
+async function status(){try{const s=await api("/api/status");$("connection").textContent="Meta credentials configured";$("connection").className="pill good";$("notice").textContent="Meta API credentials are configured. Reports can be refreshed."; }catch(e){$("connection").textContent="Not connected";$("connection").className="pill bad";$("notice").textContent=e.message;}}
+async function insights(){try{const j=await api("/api/insights");const d=(j.data||[])[0]||{};for(const [id,key] of [["spend","spend"],["reach","reach"],["impressions","impressions"],["clicks","clicks"],["ctr","ctr"],["cpc","cpc"],["cpm","cpm"]])$(id).textContent=fmt(d[key])+(["ctr"].includes(key)&&d[key]!=null?"%":"");$("notice").textContent="Account insights loaded for the last 7 days."; }catch(e){$("notice").textContent=e.message;}}
+async function campaigns(){try{const j=await api("/api/campaigns");const rows=j.data||[];$("campaignRows").innerHTML=rows.length?rows.map(c=>"<tr><td>"+esc(c.name)+"</td><td>"+esc(c.effective_status||c.status)+"</td><td>"+esc(c.objective||"—")+"</td><td>"+(c.daily_budget?fmt(Number(c.daily_budget)/100):"—")+"</td></tr>").join(""):'<tr><td colspan="4">No campaigns returned.</td></tr>';}catch(e){$("notice").textContent=e.message;}}
+function esc(s){return String(s??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+$("refresh").onclick=insights;$("load").onclick=campaigns;status();
+</script></body></html>
